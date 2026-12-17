@@ -1,0 +1,42 @@
+name: Publish Saesaem Farm
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-pages.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Copy public website files
+        shell: bash
+        env:
+          SOURCE_URL: https://saesaem-farm.acousticcello4.chatgpt.site
+          PAGES_URL: https://gmlwjd0002-has.github.io/saesaem-farm
+        run: |
+          mkdir -p site/images site/videos
+          for asset in index.html images/{cherry,farmer,kittens,lawn,og,overview,pergola,pinkmuhly,plots,woodcraft}.jpg videos/{kittens,mothercat,puppies,puppy}.mp4; do
+            curl --fail --silent --show-error --location --proto "=https" --retry 3 --max-time 60 "$SOURCE_URL/$asset" --output "site/$asset"
+            test -s "site/$asset"
+          done
+          grep -q '<title>새샘농장' site/index.html
+          if grep -q 'kplay' site/index.html; then
+            echo 'The expected version has no kitten overlay.' >&2
+            exit 1
+          fi
+          sed -i "s|$SOURCE_URL/|$PAGES_URL/|g" site/index.html
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+
